@@ -1,0 +1,143 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\graphicspath{{../assets/}}
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{ink}{HTML}{1B2A41}
+\definecolor{accent}{HTML}{1F77B4}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{structure}{fg=accent}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{footline}{\hfill\scriptsize\insertframenumber\hspace{1em}\vspace{0.6em}}
+
+\begin{document}
+
+\begin{frame}[plain]
+\vfill
+{\color{ink}\LARGE\bfseries Brain tumor classification from MRI images with a U-Net\par}
+\vspace{1.5em}
+Anish Nadar (BE3-28)\\
+Krish Nisar (BE3-30)
+\vspace{1.5em}
+
+{\small Honours: AIML in Healthcare\\
+Shah \& Anchor Kutchhi Engineering College, Mumbai}
+\vfill
+\end{frame}
+
+\begin{frame}{The task}
+\begin{itemize}\itemsep1em
+\item Reading brain MRI scans takes a specialist's time.
+\item We label a single MRI slice as glioma, meningioma, pituitary tumor or no tumor.
+\item U-Net is usually used for segmentation. We test it as a classifier.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Data and preprocessing}
+\begin{columns}
+\begin{column}{0.44\textwidth}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Class & Train & Test \\
+\midrule
+Glioma & 1,321 & 300 \\
+Meningioma & 1,339 & 306 \\
+No tumor & 1,595 & 405 \\
+Pituitary & 1,457 & 300 \\
+\bottomrule
+\end{tabular}
+
+\vspace{1em}
+{\scriptsize Brain Tumor MRI Dataset, M. Nickparvar, Kaggle}
+\end{column}
+\begin{column}{0.52\textwidth}
+\begin{itemize}\itemsep0.8em
+\item 128 x 128 grayscale, scaled to 0 to 1
+\item Training images rotated, shifted, zoomed and flipped horizontally
+\item Test images only rescaled
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Model}
+\begin{itemize}\itemsep0.8em
+\item Encoder: four blocks with 32, 64, 128 and 256 filters
+\item Bottleneck: 512 filters, dropout 0.5
+\item Decoder: four blocks with skip connections from the encoder
+\item Output: global average pooling and a 4-class softmax
+\item About 7.8 million parameters
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Training}
+\begin{itemize}\itemsep0.8em
+\item Adam, learning rate 0.0005, batch size 64, up to 30 epochs
+\item Learning rate halved when validation loss stalls
+\item Best weights came from epoch 26
+\item The test set was also the validation set
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Training curves}
+\centering
+\includegraphics[width=\textwidth,height=0.75\textheight,keepaspectratio]{training_curves.png}
+\end{frame}
+
+\begin{frame}{Test results: 92.98\% accuracy}
+\begin{columns}
+\begin{column}{0.48\textwidth}
+\includegraphics[width=\textwidth]{confusion_matrix.png}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Class & Recall & F1 \\
+\midrule
+Glioma & 0.94 & 0.95 \\
+Meningioma & 0.78 & 0.86 \\
+No tumor & 1.00 & 0.95 \\
+Pituitary & 0.99 & 0.95 \\
+\bottomrule
+\end{tabular}
+
+\vspace{1em}
+38 meningiomas were predicted as no tumor.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Sample predictions}
+\centering
+\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{sample_predictions.png}
+\end{frame}
+
+\begin{frame}{Limitations and next steps}
+\begin{columns}[t]
+\begin{column}{0.48\textwidth}
+\textbf{Limitations}
+\begin{itemize}\itemsep0.6em
+\item Test scores are likely optimistic
+\item One dataset and one training run
+\item Single 2D slices
+\item Not for clinical use
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Next steps}
+\begin{itemize}\itemsep0.6em
+\item Hold out a validation set and retrain
+\item Compare with an encoder-only network
+\item See where the model looks with Grad-CAM
+\item Test on data from another source
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\end{document}

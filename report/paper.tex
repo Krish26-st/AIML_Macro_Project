@@ -1,0 +1,137 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{url}
+\graphicspath{{../assets/}}
+
+\begin{document}
+
+\title{Brain Tumor Classification from MRI Images with a U-Net Based Convolutional Network}
+
+\author{\IEEEauthorblockN{Anish Ravi Nadar and Krish Nisar}
+\IEEEauthorblockA{Department of Computer Science and Engineering\\
+Shah and Anchor Kutchhi Engineering College, Mumbai, India\\
+Email: anish.17175@sakec.ac.in, krish.16929@sakec.ac.in}}
+
+\maketitle
+
+\begin{abstract}
+We classify brain magnetic resonance imaging (MRI) slices into four classes: glioma, meningioma, pituitary tumor and no tumor. The model is a U-Net whose segmentation output is replaced by global average pooling and a softmax layer. It was trained on 5,712 images from a public Kaggle dataset and evaluated on 1,311 test images, where it reached 92.98\% accuracy and a macro-averaged F1-score of 0.93. Meningioma was the hardest class, with a recall of 77.8\%. The test set also served as the validation set during training, so these figures are likely optimistic.
+\end{abstract}
+
+\begin{IEEEkeywords}
+brain tumor, magnetic resonance imaging, convolutional neural networks, U-Net, image classification
+\end{IEEEkeywords}
+
+\section{Introduction}
+MRI is widely used to find and characterise brain tumors. Reading the scans takes a specialist's time, which has led to work on automated support. Convolutional neural networks learn image features directly from pixels and are a common choice for this task.
+
+U-Net was designed for biomedical image segmentation \cite{unet}. It pairs a downsampling encoder with an upsampling decoder and passes feature maps across through skip connections. In this work we test how well the same structure performs when it is used to assign one label to a whole image.
+
+\section{Related Work}
+Deepak and Ameer used features from a pretrained network to classify three types of brain tumor \cite{deepak}. Swati \emph{et al.} fine-tuned a pretrained network block by block \cite{swati}. Sajjad \emph{et al.} combined extensive data augmentation with a deep network for tumor grading \cite{sajjad}. These studies use different data and class definitions from ours, so we do not compare accuracy figures directly. Our model is trained from scratch on grayscale input.
+
+\section{Dataset and Preprocessing}
+
+\subsection{Dataset}
+We used the Brain Tumor MRI Dataset published on Kaggle by Nickparvar \cite{dataset}, with its predefined training and test folders (Table~\ref{tab:data}).
+
+\begin{table}[!t]
+\caption{Images per Class}
+\label{tab:data}
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Class & Training & Test \\
+\midrule
+Glioma & 1,321 & 300 \\
+Meningioma & 1,339 & 306 \\
+No tumor & 1,595 & 405 \\
+Pituitary & 1,457 & 300 \\
+\midrule
+Total & 5,712 & 1,311 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Preprocessing and Augmentation}
+Each image was resized to $128\times128$ pixels, read as a single grayscale channel and scaled to the range $[0,1]$. Training images were augmented with rotation of up to 15 degrees, horizontal and vertical shifts of up to 5\%, zoom of up to 10\% and horizontal flipping, with nearest-pixel filling. Test images were only rescaled.
+
+\section{Method}
+
+\subsection{Architecture}
+The encoder has four blocks with 32, 64, 128 and 256 filters. Each block applies two $3\times3$ convolutions, each followed by batch normalization \cite{batchnorm} and a ReLU activation, and then $2\times2$ max pooling. The bottleneck has two such convolutions with 512 filters and a dropout rate of 0.5 \cite{dropout}.
+
+The decoder mirrors the encoder. Each block upsamples with a $2\times2$ transposed convolution, concatenates the matching encoder output and applies two convolutions. Dropout of 0.3 and 0.2 follows the first two decoder blocks. Global average pooling then reduces the final 32 feature maps to a vector, and a four-unit softmax layer gives the class probabilities. The network has 7,771,396 parameters, of which 7,765,508 are trainable.
+
+\subsection{Training}
+The network was implemented in TensorFlow and Keras \cite{tensorflow} and trained on a GPU in Google Colab. We used the Adam optimiser \cite{adam} with an initial learning rate of 0.0005, categorical cross-entropy loss and a batch size of 64, for up to 30 epochs. The learning rate was halved when validation loss did not improve for two epochs. Early stopping had a patience of five epochs and restored the weights with the lowest validation loss. The test set was used as the validation set.
+
+\section{Results}
+
+\subsection{Training}
+Training ran for all 30 epochs (Fig.~\ref{fig:curves}). Validation accuracy stayed at 22.9\% for the first three epochs, then rose as training went on. The restored weights come from epoch 26, with a training accuracy of 97.45\% and a validation accuracy of 92.98\%.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{training_curves.png}
+\caption{Accuracy and loss on the training and validation data.}
+\label{fig:curves}
+\end{figure*}
+
+\subsection{Test Performance}
+Table~\ref{tab:results} and Fig.~\ref{fig:cm} give the results on the test set. The model misclassified 92 of 1,311 images.
+
+\begin{table}[!t]
+\caption{Test Results by Class}
+\label{tab:results}
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Class & Precision & Recall & F1 & Images \\
+\midrule
+Glioma & 0.96 & 0.94 & 0.95 & 300 \\
+Meningioma & 0.96 & 0.78 & 0.86 & 306 \\
+No tumor & 0.90 & 1.00 & 0.95 & 405 \\
+Pituitary & 0.92 & 0.99 & 0.95 & 300 \\
+\midrule
+Macro average & 0.94 & 0.92 & 0.93 & 1,311 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{confusion_matrix.png}
+\caption{Confusion matrix for the test set.}
+\label{fig:cm}
+\end{figure}
+
+\section{Discussion}
+Meningioma accounts for 68 of the 92 errors. Of these, 38 were predicted as no tumor, 19 as pituitary and 11 as glioma. For screening, the first group matters most, because a tumor would be missed. The no-tumor class had a recall of 99.5\% (403 of 405), but its precision of 0.90 shows that about one in ten ``no tumor'' predictions was wrong. A negative result from this model could therefore not be used to rule out a tumor.
+
+\section{Limitations}
+The test set guided the choice of weights and the learning rate schedule, so there is no untouched estimate of performance. Results come from one training run on one dataset, with no external validation. The model sees single two-dimensional slices. Sample images also appear to include more than one MRI contrast, and the model may partly use differences in contrast or image source instead of anatomy. We did not inspect which image regions drive its predictions, measure inference time or compare it with a simpler or pretrained model.
+
+\section{Conclusion and Future Work}
+A U-Net adapted for classification reached 92.98\% accuracy on four classes, with most errors on meningioma. The next steps are to hold out a separate validation set and retrain, to compare against a plain encoder of the same size to see whether the decoder helps, to apply Grad-CAM to check where the model looks, and to test on data from another source.
+
+\section*{Acknowledgment}
+We thank Shah and Anchor Kutchhi Engineering College for academic support.
+
+\begin{thebibliography}{9}
+\bibitem{unet} O. Ronneberger, P. Fischer, and T. Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' in \emph{Proc. MICCAI}, 2015, pp. 234--241.
+\bibitem{deepak} S. Deepak and P. M. Ameer, ``Brain tumor classification using deep CNN features via transfer learning,'' \emph{Comput. Biol. Med.}, vol. 111, p. 103345, 2019.
+\bibitem{swati} Z. N. K. Swati \emph{et al.}, ``Brain tumor classification for MR images using transfer learning and fine-tuning,'' \emph{Comput. Med. Imaging Graph.}, vol. 75, pp. 34--46, 2019.
+\bibitem{sajjad} M. Sajjad \emph{et al.}, ``Multi-grade brain tumor classification using deep CNN with extensive data augmentation,'' \emph{J. Comput. Sci.}, vol. 30, pp. 174--182, 2019.
+\bibitem{dataset} M. Nickparvar, ``Brain tumor MRI dataset,'' Kaggle. [Online]. Available:\hfil\break\url{https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset}
+\bibitem{batchnorm} S. Ioffe and C. Szegedy, ``Batch normalization: Accelerating deep network training by reducing internal covariate shift,'' in \emph{Proc. ICML}, 2015, pp. 448--456.
+\bibitem{dropout} N. Srivastava \emph{et al.}, ``Dropout: A simple way to prevent neural networks from overfitting,'' \emph{J. Mach. Learn. Res.}, vol. 15, pp. 1929--1958, 2014.
+\bibitem{tensorflow} M. Abadi \emph{et al.}, ``TensorFlow: A system for large-scale machine learning,'' in \emph{Proc. USENIX OSDI}, 2016, pp. 265--283.
+\bibitem{adam} D. P. Kingma and J. Ba, ``Adam: A method for stochastic optimization,'' in \emph{Proc. ICLR}, 2015.
+\end{thebibliography}
+
+\end{document}
